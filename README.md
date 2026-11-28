@@ -11,7 +11,7 @@ had to cost next to nothing. On Windows it measures about **0.1% of one core and
 <p align="center">
   <img src="docs/images/iphone-widget.png" alt="iPhone home-screen widget showing three machines with CPU, GPU temperature, uptime, RAM and disk" width="340">
   <br>
-  <sub>The fleet on an iPhone home-screen widget (Scriptable). The bundled <code>ios/fleet-widget.js</code> is a simpler version that shows status, CPU and temperature.</sub>
+  <sub>The fleet on an iPhone home-screen widget (Scriptable). The script is <code>ios/fleet-widget.js</code>.</sub>
 </p>
 
 ## Features
@@ -312,12 +312,15 @@ Then add **Get Dictionary Value** (`output`) and **Show Notification**. Give it 
 `["wake","sleep"]`, so a lost phone can't run scripts or kill processes.
 
 **Scriptable widget (`ios/fleet-widget.js`).**
-1. Set `HUB` at the top of the script to `https://<HUB_HOST>`, paste it into [Scriptable](https://scriptable.app), and run it once.
+1. Set `HUB` at the top of the script to `https://<HUB_HOST>`, and edit `DEV` so each `id` matches a machine's name in the hub.
+   Paste it into [Scriptable](https://scriptable.app) and run it once.
    It asks for a **read-only** token (`"actions": []`) and stores it in the iOS Keychain.
-2. Add a Medium Scriptable widget to the Home Screen and pick the script.
+2. Add a Large Scriptable widget to the Home Screen and pick the script.
 
-Each row shows a status dot, the name, CPU % and a temperature (CPU, otherwise GPU), amber at 75°C and red at 85°C.
-When the hub can't be reached, it shows the last good data, marked *stale*.
+Each row shows an icon, the name, a temperature (CPU, otherwise GPU, red above 80°C), uptime, RAM and disk bars
+(orange above 85%) and CPU %. An offline machine is greyed out with how long ago it was last seen. When the hub
+can't be reached, the widget shows the last good data and the header says *Not updated*. Set `MOCK = true` to
+preview the layout without a hub.
 
 ## Development
 
