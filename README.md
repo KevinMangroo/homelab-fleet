@@ -8,6 +8,12 @@ uptime and top processes. It can also wake, sleep, restart them, or run allowlis
 built for a mixed Windows, macOS and Linux homelab where one machine is a gaming PC, so the agent
 had to cost next to nothing. On Windows it measures about **0.1% of one core and 16 MB of RAM**.
 
+<p align="center">
+  <img src="docs/images/iphone-widget.png" alt="iPhone home-screen widget showing three machines with CPU, GPU temperature, uptime, RAM and disk" width="340">
+  <br>
+  <sub>The fleet on an iPhone home-screen widget (Scriptable). The bundled <code>ios/fleet-widget.js</code> is a simpler version that shows status, CPU and temperature.</sub>
+</p>
+
 ## Features
 
 - **Push, not poll.** Agents connect out to the hub over one WebSocket each. They send a snapshot only when
