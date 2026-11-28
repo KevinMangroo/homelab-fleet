@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Homelab Fleet</title>
+<style>
+  :root { --bg:#f5f5f4; --card:#fff; --fg:#1c1917; --muted:#78716c; --line:#e7e5e4; --ok:#16a34a; --bad:#dc2626; --bar:#2563eb; --btn:#f5f5f4; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0c0a09; --card:#1c1917; --fg:#f5f5f4; --muted:#a8a29e; --line:#292524; --ok:#22c55e; --bad:#ef4444; --bar:#60a5fa; --btn:#292524; }
+  }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:16px; display:flex; justify-content:space-between; align-items:baseline; }
+  h1 { font-size:18px; margin:0; }
+  main { display:grid; gap:16px; padding:0 16px 16px; grid-template-columns:repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .card.off > :not(.actions):not(.out):not(.top) { opacity:.55; }
+  .top { display:flex; justify-content:space-between; align-items:center; }
+  .name { font-weight:600; font-size:16px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--bad); margin-right:6px; }
+  .on .dot { background:var(--ok); }
+  .meta { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row { display:grid; grid-template-columns:56px 1fr auto; gap:8px; align-items:center; margin:4px 0; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--bar); }
+  .num, table { font-variant-numeric:tabular-nums; }
+  svg { width:100%; height:32px; display:block; margin:8px 0 4px; }
+  polyline { fill:none; stroke:var(--bar); stroke-width:1.5; }
+  table { width:100%; border-collapse:collapse; font-size:12px; margin-top:8px; }
+  td { padding:2px 0; border-top:1px solid var(--line); }
+  td:first-child { max-width:0; width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  td:not(:first-child) { text-align:right; }
+  .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  button { font:inherit; font-size:12px; padding:4px 10px; border-radius:6px; border:1px solid var(--line); background:var(--btn); color:var(--fg); cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  button[aria-pressed="true"] { background:var(--bar); border-color:var(--bar); color:#fff; }
+  button.x { padding:0 6px; margin-left:6px; line-height:16px; }
+  .hdr { display:flex; gap:12px; align-items:center; }
+  .hdr form { margin:0; }
+  #audit { margin:0 16px 24px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  #audit h2 { font-size:14px; margin:0 0 6px; }
+  #audit td:first-child { width:auto; max-width:none; white-space:nowrap; color:var(--muted); }
+  #audit td { text-align:left; padding:3px 8px 3px 0; }
+  #audit td:last-child { width:50%; max-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .out { font-size:12px; white-space:pre-wrap; word-break:break-word; background:var(--bg); border-radius:6px; padding:6px 8px; margin:8px 0 0; max-height:120px; overflow:auto; }
+</style>
+</head>
+<body>
+<header><h1>Homelab Fleet</h1>
+  <span class="hdr"><span id="conn" class="meta">connecting…</span><form method="post" action="/logout"><button>Log out</button></form></span>
+</header>
+<main></main>
+<section id="audit" aria-labelledby="audit-h"><h2 id="audit-h">Recent actions</h2><table><tbody id="audit-rows"><tr><td class="meta">none yet</td></tr></tbody></table></section>
+<script>
+const machines = {}; // name → {name, online, last_seen, wol, hello, history: [stats, ...], out: last action result}
+const $main = document.querySelector('main'), $conn = document.getElementById('conn');
+
+// Agent data (process names, mount points, script output) is shown as text, never as HTML.
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bytes = n => { const u = ['B','KB','MB','GB','TB']; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return n.toFixed(i ? 1 : 0) + ' ' + u[i]; };
+const dur = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+const ago = t => { const s = Math.max(0, Math.round(Date.now() / 1000 - t)); return s < 60 ? `${s}s ago` : `${dur(s)} ago`; };
+const pct = (used, total) => total ? used / total * 100 : 0;
+const row = (label, p, text) =>
+  `<div class="row"><span class="meta">${label}</span><div class="bar"><i style="width:${Math.min(100, p).toFixed(1)}%"></i></div><span class="num">${text}</span></div>`;
+
+// A button that POSTs one action. All of its data sits in data-* attributes; one click handler sends it.
+const btn = (name, action, label, {args, ask, pressed, cls, title} = {}) =>
+  `<button data-name="${esc(name)}" data-action="${action}"`
+  + (args ? ` data-args="${esc(JSON.stringify(args))}"` : '') + (ask ? ` data-ask="${esc(ask)}"` : '')
+  + (pressed != null ? ` aria-pressed="${pressed}"` : '') + (cls ? ` class="${cls}"` : '')
+  + (title ? ` title="${esc(title)}" aria-label="${esc(title)}"` : '') + `>${esc(label)}</button>`;
+
+// CPU sparkline, x placed by timestamp because agents send only on change (uneven spacing).
+function spark(hist) {
+  if (hist.length < 2) return '';
+  const t0 = hist[0].ts, span = (hist[hist.length - 1].ts - t0) || 1;
+  const pts = hist.map(s => `${((s.ts - t0) / span * 100).toFixed(1)},${(31 - s.cpu.pct * 0.3).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="CPU history"><polyline vector-effect="non-scaling-stroke" points="${pts}"/></svg>`;
+}
+
+function actions(m, s) {
+  const h = m.hello || {}, caps = h.caps || [], b = [];
+  if (!m.online && m.wol) b.push(btn(m.name, 'wake', 'Wake'));
+  if (m.online) {
+    const g = s?.game_mode;
+    if (caps.includes('gamemode') && g) {
+      const label = g.on ? `Game mode on${g.by && g.by !== 'manual' ? ` (${g.by})` : ''}` : 'Game mode';
+      b.push(btn(m.name, 'gamemode', label, {args: {on: !g.on}, pressed: g.on}));
+    }
+    for (const sc of h.scripts || []) b.push(btn(m.name, 'script', `▶ ${sc}`, {args: {name: sc}, ask: `Run ${sc} on ${m.name}?`}));
+    if (caps.includes('power')) for (const a of ['sleep', 'restart', 'shutdown'])
+      b.push(btn(m.name, a, a[0].toUpperCase() + a.slice(1), {ask: `${a[0].toUpperCase() + a.slice(1)} ${m.name}?`}));
+  }
+  return (b.length ? `<div class="actions">${b.join('')}</div>` : '') + (m.out ? `<pre class="out">${esc(m.out)}</pre>` : '');
+}
+
+function card(m) {
+  const s = m.history[m.history.length - 1], h = m.hello || {};
+  const canKill = m.online && (h.caps || []).includes('kill');
+  const status = m.online ? `up ${s ? dur(s.uptime_s) : '…'} · updated ${ago(m.last_seen)}`
+               : m.last_seen ? `offline · last seen ${ago(m.last_seen)}` : 'never connected';
+  let body = '';
+  if (s) {
+    const temp = s.cpu.temp_c != null ? ` · ${s.cpu.temp_c}°C` : '';
+    const kill = p => canKill ? btn(m.name, 'kill', '×', {args: {pid: p.pid, name: p.name, start: p.start},
+      ask: `Kill ${p.name} (pid ${p.pid}) on ${m.name}?`, cls: 'x', title: `Kill ${p.name}`}) : '';
+    body = spark(m.history)
+      + row('CPU', s.cpu.pct, `${s.cpu.pct.toFixed(0)}%${temp}`)
+      + row('RAM', pct(s.mem.used, s.mem.total), `${bytes(s.mem.used)} / ${bytes(s.mem.total)}`)
+      + (s.gpu || []).map(g => row('GPU', g.pct, `${g.pct}% · ${g.temp_c}°C · ${bytes(g.mem_used)}`)).join('')
+      + (s.disk || []).map(d => row(esc(d.mount), pct(d.used, d.total), `${bytes(d.total - d.used)} free`)).join('')
+      + `<div class="row"><span class="meta">Net</span><span class="num">↓ ${bytes(s.net.rx_bytes_s)}/s &nbsp; ↑ ${bytes(s.net.tx_bytes_s)}/s</span><span></span></div>`
+      + (s.procs?.length ? `<table>${s.procs.map(p => `<tr><td title="${esc(p.name)}">${esc(p.name)}</td><td>${p.cpu.toFixed(1)}%</td><td>${bytes(p.mem)}${kill(p)}</td></tr>`).join('')}</table>` : '');
+  }
+  return `<section class="card ${m.online ? 'on' : 'off'}">
+    <div class="top"><span class="name"><span class="dot"></span>${esc(m.name)}</span><span class="meta">${esc(h.os)} ${esc(h.arch)}</span></div>
+    <div class="meta">${status}</div>${body}${actions(m, s)}</section>`;
+}
+
+function render() {
+  $main.innerHTML = Object.values(machines).sort((a, b) => a.name.localeCompare(b.name)).map(card).join('');
+}
+setInterval(render, 5000); // keeps the "x s ago" labels fresh
+
+async function act(name, action, args) {
+  const m = machines[name];
+  m.out = `${action}…`;
+  render();
+  try {
+    const r = await fetch(`/api/machines/${encodeURIComponent(name)}/actions`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action, args}),
+    });
+    if (r.status === 401) return location.assign('/login');
+    const res = await r.json().catch(() => ({ok: false, output: `HTTP ${r.status}`}));
+    m.out = `${res.ok ? '✓' : '✗'} ${action}${res.output ? ': ' + res.output : ''}`;
+  } catch (e) {
+    m.out = `✗ ${action}: ${e}`;
+  }
+  render();
+  loadAudit();
+}
+
+async function loadAudit() {
+  const r = await fetch('/api/audit').catch(() => null);
+  if (!r) return;
+  if (r.status === 401) return location.assign('/login'); // session expired or hub restarted
+  const rows = await r.json();
+  document.getElementById('audit-rows').innerHTML = rows.length ? rows.map(e =>
+    `<tr><td>${esc(new Date(e.ts).toLocaleString([], {dateStyle: 'short', timeStyle: 'short'}))}</td>`
+    + `<td>${e.ok ? '✓' : '✗'} ${esc(e.action)} ${esc(e.machine)}</td><td>${esc(e.by)}</td>`
+    + `<td title="${esc(e.output)}">${esc(e.output)}</td></tr>`).join('')
+    : '<tr><td class="meta">none yet</td></tr>';
+}
+loadAudit();
+
+$main.addEventListener('click', e => {
+  const b = e.target.closest('button[data-action]');
+  if (!b || (b.dataset.ask && !confirm(b.dataset.ask))) return;
+  act(b.dataset.name, b.dataset.action, b.dataset.args ? JSON.parse(b.dataset.args) : undefined);
+});
+
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/ui`);
+  ws.onopen = () => $conn.textContent = 'live';
+  ws.onclose = () => { $conn.textContent = 'reconnecting…'; loadAudit(); setTimeout(connect, 2000); }; // loadAudit redirects if logged out
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'snapshot') {
+      const outs = Object.fromEntries(Object.values(machines).map(m => [m.name, m.out]));
+      for (const k in machines) delete machines[k];
+      for (const m of msg.machines) machines[m.name] = {...m, out: outs[m.name]};
+    } else if (msg.type === 'machine') {          // came online/offline, or sent hello
+      const prev = machines[msg.machine.name];
+      machines[msg.machine.name] = {...msg.machine, history: prev ? prev.history : [], out: prev?.out};
+    } else if (msg.type === 'stats') {
+      const m = machines[msg.name];
+      if (!m) return;
+      m.history.push(msg.data);
+      if (m.history.length > 60) m.history.shift();
+      m.online = true;
+      m.last_seen = msg.last_seen;
+    }
+    render();
+  };
+}
+connect();
+</script>
+</body>
+</html>

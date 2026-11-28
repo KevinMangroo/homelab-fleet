@@ -1,0 +1,19 @@
+# build output
+/dist/
+*.exe
+/hub
+/agent
+/agent-mac
+/agent-linux
+
+# logs and runtime state
+*.log
+*.log.1
+audit.log
+*.db
+
+# real configs hold tokens, hashes, MACs and addresses: only the *.example.json files are committed
+hub.json
+agent*.json
+!*.example.json
+api-tokens.txt

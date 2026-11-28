@@ -1,0 +1,21 @@
+{
+  "hub": "wss://<HUB_HOST>/ws/agent",
+  "token": "<TOKEN_FROM: hub -gen-token>",
+
+  "power": true,
+  "kill": true,
+  "lhm_url": "http://127.0.0.1:8085/data.json",
+
+  "scripts": {
+    "flush-dns":     {"cmd": "ipconfig", "args": ["/flushdns"]},
+    "pause-backup":  {"cmd": "C:\\homelab\\scripts\\pause-backup.cmd", "timeout_s": 30},
+    "resume-backup": {"cmd": "C:\\homelab\\scripts\\resume-backup.cmd", "timeout_s": 30},
+    "start-steam":   {"cmd": "C:\\Program Files (x86)\\Steam\\steam.exe", "detach": true}
+  },
+
+  "game_mode": {
+    "games": ["cs2.exe", "eldenring.exe"],
+    "on":  ["pause-backup"],
+    "off": ["resume-backup"]
+  }
+}

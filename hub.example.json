@@ -1,0 +1,18 @@
+{
+  "listen": "127.0.0.1:8080",
+  "admin": {"user": "<ADMIN_USER>", "password_hash": "<OUTPUT_OF: hub -hash-password>"},
+  "devices": {
+    "main-pc":  "<HASH_FROM: hub -gen-token>",
+    "server":   "<HASH_FROM: hub -gen-token>",
+    "mac-mini": "<HASH_FROM: hub -gen-token>"
+  },
+  "api_tokens": {
+    "assistant":     {"hash": "<HASH_FROM: hub -gen-token>", "actions": ["*"]},
+    "shortcuts":     {"hash": "<HASH_FROM: hub -gen-token>", "actions": ["wake", "sleep"]},
+    "iphone-widget": {"hash": "<HASH_FROM: hub -gen-token>", "actions": []}
+  },
+  "wol": {
+    "main-pc": {"mac": "<MAIN_PC_MAC>", "broadcast": "<MAIN_PC_LAN_IP_OR_LAN_BROADCAST>"}
+  },
+  "audit_log": "audit.log"
+}

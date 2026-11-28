@@ -1,0 +1,21 @@
+# systemd unit for the agent on Linux. Install:
+#   sudo install -m 755 agent-linux /opt/homelab/agent-linux
+#   sudo install -m 600 agent.json  /opt/homelab/agent.json
+#   sudo cp homelab-agent.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now homelab-agent && journalctl -u homelab-agent -f
+[Unit]
+Description=Homelab Fleet agent
+Wants=network-online.target
+After=network-online.target tailscaled.service
+
+[Service]
+ExecStart=/opt/homelab/agent-linux -config /opt/homelab/agent.json
+Restart=always
+RestartSec=10
+# Runs as root so "power" actions (systemctl suspend/reboot/poweroff) work. If you don't enable power,
+# use a dedicated user instead: User=homelab
+Nice=10
+# Logs go to the journal (stderr); no -log flag needed under systemd.
+
+[Install]
+WantedBy=multi-user.target

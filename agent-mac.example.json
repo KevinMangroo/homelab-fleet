@@ -1,0 +1,5 @@
+{
+  "hub": "wss://<HUB_HOST>/ws/agent",
+  "token": "<TOKEN_FROM: hub -gen-token>",
+  "power": false
+}

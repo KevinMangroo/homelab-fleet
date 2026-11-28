@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- macOS LaunchAgent for agent-mac. Install with the commands in README → "macOS: agent (launchd)".
+     HOME_DIR is replaced with your home folder at install time (launchd does not expand ~). -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.homelab.agent</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>HOME_DIR/homelab/agent-mac</string>
+    <string>-config</string>
+    <string>HOME_DIR/homelab/agent-mac.json</string>
+    <string>-log</string>
+    <string>HOME_DIR/homelab/agent.log</string>
+  </array>
+  <!-- A LaunchAgent (not a LaunchDaemon) so it runs in your login session: osascript restart/shutdown
+       need that. Start at login, relaunch whenever it exits. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Homelab Fleet · Log in</title>
+<style>
+  :root { --bg:#f5f5f4; --card:#fff; --fg:#1c1917; --muted:#78716c; --line:#e7e5e4; --bad:#dc2626; --bar:#2563eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0c0a09; --card:#1c1917; --fg:#f5f5f4; --muted:#a8a29e; --line:#292524; --bad:#ef4444; --bar:#60a5fa; }
+  }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; font:15px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  form { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:24px; width:min(320px, calc(100vw - 32px)); box-sizing:border-box; }
+  h1 { font-size:18px; margin:0 0 16px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
+  input { width:100%; box-sizing:border-box; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--fg); }
+  button { margin-top:18px; width:100%; font:inherit; padding:9px; border:0; border-radius:8px; background:var(--bar); color:#fff; cursor:pointer; }
+  #err { color:var(--bad); font-size:13px; margin:12px 0 0; }
+</style>
+</head>
+<body>
+<form method="post" action="/login">
+  <h1>Homelab Fleet</h1>
+  <label for="user">User</label>
+  <input id="user" name="user" autocomplete="username" required autofocus>
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <button>Log in</button>
+  <p id="err" role="alert" hidden>Wrong user or password.</p>
+</form>
+<script>if (location.search.includes('failed')) document.getElementById('err').hidden = false;</script>
+</body>
+</html>

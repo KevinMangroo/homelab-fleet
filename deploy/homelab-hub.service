@@ -1,0 +1,27 @@
+# systemd unit for the hub on Linux. Install:
+#   sudo useradd --system --home /opt/homelab --shell /usr/sbin/nologin homelab
+#   sudo install -o homelab -m 755 hub /opt/homelab/hub
+#   sudo install -o homelab -m 600 hub.json /opt/homelab/hub.json
+#   sudo cp homelab-hub.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now homelab-hub && journalctl -u homelab-hub -f
+#   sudo tailscale serve --bg --https=443 http://127.0.0.1:8080
+[Unit]
+Description=Homelab Fleet hub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=homelab
+WorkingDirectory=/opt/homelab
+ExecStart=/opt/homelab/hub -config /opt/homelab/hub.json
+Restart=always
+RestartSec=5
+# Hardening: the hub only needs its own directory (audit.log) and the network.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/homelab
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
